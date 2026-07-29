@@ -14,21 +14,37 @@ let board = [
   ["", "", ""],
 ];
 let turn = 0;
-let gameOver = false; // Bandera para bloquear el tablero al terminar la partida
+let gameOver = false;
 
-startGame();
 
-function startGame() {
+document.addEventListener("DOMContentLoaded", () => {
+  const restartBtn = document.querySelector("#restart-btn");
+  if (restartBtn) {
+    restartBtn.addEventListener("click", restartGame);
+  }
+  startGame();
+});
+
+// esta, profe, es la función para reiniciar la partida de manera satisfactoria.
+function restartGame() {
+  console.log("--- REINICIANDO PARTIDA ---");
   gameOver = false;
+  decisionThree = null;
   pcSolutions = [];
   board = [
     ["", "", ""],
     ["", "", ""],
     ["", "", ""],
   ];
+  
+  startGame();
+}
+
+function startGame() {
   renderBoard();
   turn = Math.random() <= 0.5 ? 0 : 1;
   renderPlayer();
+  
   if (turn === 0) {
     playerPlays();
   } else {
@@ -38,10 +54,9 @@ function startGame() {
 
 function renderPlayer() {
   document.querySelector("#player").textContent =
-    turn === 0 ? "Player turn" : "PC turn";
+    turn === 0 ? "Turno del Jugador (O)" : "Turno de la PC (X)";
 }
 
-// 1. CORREGIDO: Se separó la función para pintar el tablero del nombre "processNode"
 function renderBoard() {
   const html = board.map((row, i) => {
     const cells = row.map((cell, j) => {
@@ -65,7 +80,7 @@ function placeMark(currentBoard, row, column, mark) {
 }
 
 function PCPlaysV2() {
-  if (gameOver) return; // 2. EVITAR jugar tras fin de partida
+  if (gameOver) return;
   
   console.log("PC Plays...V2");
   pcSolutions = [];
@@ -75,7 +90,6 @@ function PCPlaysV2() {
   processNode(root, true, 0);
 
   if (pcSolutions.length > 0) {
-    // Buscar la solución que gane más rápido (menor nivel de profundidad)
     let min = Infinity;
     for (let i = 0; i < pcSolutions.length; i++) {
       if (pcSolutions[i].level < min) {
@@ -88,7 +102,6 @@ function PCPlaysV2() {
     const move = getRoot(pcSolutions[moveIndex]);
     board = JSON.parse(JSON.stringify(move.value));
   } else {
-    // Si la PC no encuentra victoria segura en el árbol, juega una celda libre aleatoria
     makeRandomMove();
   }
 
@@ -117,10 +130,7 @@ function makeRandomMove() {
   }
 }
 
-// 3. CORREGIDO: Se agregaron condicionales de parada (checkIfPCWinner / nivel) 
-// para evitar bucles infinitos "Call Stack Exceeded".
 function processNode(root, nturn, level) {
-  // Limitar recursión: Si alguien ya ganó o el tablero se llenó (nivel >= 9), detenerse.
   if (checkIfPCWinner(root.value) || level >= 9) {
     return;
   }
@@ -152,7 +162,7 @@ function createChild(node, i, j, nturn, level) {
 }
 
 function playerPlays() {
-  if (gameOver) return; // 4. EVITAR jugar tras fin de partida
+  if (gameOver) return;
   
   document.querySelectorAll(".cell").forEach((buttonCell) => {
     const row = parseInt(buttonCell.getAttribute("data-row"));
@@ -160,7 +170,7 @@ function playerPlays() {
 
     if (isCellEmpty(board, row, column)) {
       buttonCell.onclick = () => {
-        if (gameOver) return; // Validación extra al momento de hacer clic
+        if (gameOver) return;
         
         placeMark(board, row, column, "O");
         buttonCell.textContent = board[row][column];
@@ -168,9 +178,8 @@ function playerPlays() {
         
         const won = checkIfWinner();
         if (won === "none") {
-          // Remover temporalmente eventos para evitar doble click antes que juegue la PC
           document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
-          setTimeout(() => PCPlaysV2(), 300); // Pequeña pausa natural
+          setTimeout(() => PCPlaysV2(), 300);
         } else {
           endGame(won);
         }
@@ -179,7 +188,6 @@ function playerPlays() {
   });
 }
 
-// 5. NUEVO: Controlar el cierre de partida y bloqueo del tablero
 function endGame(status) {
   gameOver = true;
   document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
@@ -194,7 +202,6 @@ function checkIfWinner() {
   if (checkIfPCWinner(board)) return "pcwon";
   if (checkIfPlayerWinner(board)) return "playerwon";
   
-  // Verificación de Empate (si no hay celdas vacías y nadie ganó)
   const isFull = board.every((row) => row.every((cell) => cell !== ""));
   if (isFull) return "tie";
 
