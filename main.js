@@ -16,7 +16,6 @@ let board = [
 let turn = 0;
 let gameOver = false;
 
-
 document.addEventListener("DOMContentLoaded", () => {
   const restartBtn = document.querySelector("#restart-btn");
   if (restartBtn) {
@@ -25,7 +24,6 @@ document.addEventListener("DOMContentLoaded", () => {
   startGame();
 });
 
-// esta, profe, es la función para reiniciar la partida de manera satisfactoria.
 function restartGame() {
   console.log("--- REINICIANDO PARTIDA ---");
   gameOver = false;
@@ -36,7 +34,7 @@ function restartGame() {
     ["", "", ""],
     ["", "", ""],
   ];
-  
+
   startGame();
 }
 
@@ -44,7 +42,7 @@ function startGame() {
   renderBoard();
   turn = Math.random() <= 0.5 ? 0 : 1;
   renderPlayer();
-  
+
   if (turn === 0) {
     playerPlays();
   } else {
@@ -53,14 +51,27 @@ function startGame() {
 }
 
 function renderPlayer() {
-  document.querySelector("#player").textContent =
-    turn === 0 ? "Turno del Jugador (O)" : "Turno de la PC (X)";
+  const playerLabel = document.querySelector("#player");
+  if (!playerLabel) return;
+
+  if (turn === 0) {
+    playerLabel.textContent = "Turno del Jugador 1 (O)";
+  } else {
+    playerLabel.textContent = "Turno del Jugador 2 - PC (X)";
+  }
+}
+
+// animacion
+function getMarkHTML(mark) {
+  if (!mark) return "";
+  return `<span class="animated-mark mark-${mark}">${mark}</span>`;
 }
 
 function renderBoard() {
   const html = board.map((row, i) => {
     const cells = row.map((cell, j) => {
-      return `<button class="cell" data-row="${i}" data-col="${j}">${cell}</button>`;
+      // Animación
+      return `<button class="cell" data-row="${i}" data-col="${j}">${getMarkHTML(cell)}</button>`;
     });
     return `<div class="row">${cells.join("")}</div>`;
   });
@@ -81,12 +92,12 @@ function placeMark(currentBoard, row, column, mark) {
 
 function PCPlaysV2() {
   if (gameOver) return;
-  
+
   console.log("PC Plays...V2");
   pcSolutions = [];
   const copy = JSON.parse(JSON.stringify(board));
   const root = new Node(copy);
-  
+
   processNode(root, true, 0);
 
   if (pcSolutions.length > 0) {
@@ -106,9 +117,10 @@ function PCPlaysV2() {
   }
 
   turn = 0;
+  // animacion
   renderBoard();
   renderPlayer();
-  
+
   const won = checkIfWinner();
   if (won === "none") {
     playerPlays();
@@ -140,7 +152,7 @@ function processNode(root, nturn, level) {
       if (isCellEmpty(root.value, i, j)) {
         const child = createChild(root, i, j, nturn, level);
         root.children.push(child);
-        
+
         if (checkIfPCWinner(child.value)) {
           pcSolutions.push(child);
         } else {
@@ -154,7 +166,7 @@ function processNode(root, nturn, level) {
 function createChild(node, i, j, nturn, level) {
   const copy = JSON.parse(JSON.stringify(node.value));
   placeMark(copy, i, j, nturn ? "X" : "O");
-  
+
   const newNode = new Node(copy);
   newNode.level = level + 1;
   newNode.parent = node;
@@ -163,7 +175,7 @@ function createChild(node, i, j, nturn, level) {
 
 function playerPlays() {
   if (gameOver) return;
-  
+
   document.querySelectorAll(".cell").forEach((buttonCell) => {
     const row = parseInt(buttonCell.getAttribute("data-row"));
     const column = parseInt(buttonCell.getAttribute("data-col"));
@@ -171,11 +183,15 @@ function playerPlays() {
     if (isCellEmpty(board, row, column)) {
       buttonCell.onclick = () => {
         if (gameOver) return;
-        
+
         placeMark(board, row, column, "O");
-        buttonCell.textContent = board[row][column];
-        turn = 1;
         
+      
+        buttonCell.innerHTML = getMarkHTML("O");
+        
+        turn = 1;
+        renderPlayer();
+
         const won = checkIfWinner();
         if (won === "none") {
           document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
@@ -191,17 +207,19 @@ function playerPlays() {
 function endGame(status) {
   gameOver = true;
   document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
-  
+
   const playerLabel = document.querySelector("#player");
-  if (status === "pcwon") playerLabel.textContent = "¡Ha ganado la PC!";
-  else if (status === "playerwon") playerLabel.textContent = "¡Has ganado!";
+  if (!playerLabel) return;
+
+  if (status === "pcwon") playerLabel.textContent = "¡Ha ganado el Jugador 2 (PC)!";
+  else if (status === "playerwon") playerLabel.textContent = "¡Ha ganado el Jugador 1!";
   else playerLabel.textContent = "¡Empate!";
 }
 
 function checkIfWinner() {
   if (checkIfPCWinner(board)) return "pcwon";
   if (checkIfPlayerWinner(board)) return "playerwon";
-  
+
   const isFull = board.every((row) => row.every((cell) => cell !== ""));
   if (isFull) return "tie";
 
