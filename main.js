@@ -1,89 +1,34 @@
-// =======================
-// CLASE NODO DEL ÁRBOL
-// =======================
-
-// Cada nodo representa un estado del tablero dentro del árbol de decisiones.
 function Node(value) {
-  // Estado del tablero en ese nodo
   this.value = Array.from(value);
-
-  // Hijos del nodo (posibles movimientos siguientes)
   this.children = [];
-
-  // Nivel dentro del árbol
   this.level = 0;
-
-  // Referencia al nodo padre
   this.parent = null;
-
-  // Indica si el nodo representa una solución
   this.solution = false;
 }
 
-// Nodo elegido por la computadora
 let decisionThree = null;
-
-// Almacena todas las posibles soluciones encontradas por la IA
 let pcSolutions = [];
-
-// =======================
-// TABLERO DEL JUEGO
-// =======================
-
-// Tablero inicial de 3x3
 let board = [
   ["", "", ""],
   ["", "", ""],
   ["", "", ""],
 ];
-
-// 0 = turno del jugador
-// 1 = turno de la computadora
 let turn = 0;
+let gameOver = false; // Bandera para bloquear el tablero al terminar la partida
 
-// =======================
-// DIBUJAR EL TABLERO
-// =======================
-
-// Convierte la matriz del tablero en botones HTML
-function processNode(root, nturn, level) {
-
-  // Recorre todas las casillas del tablero del nodo
-  for (let i = 0; i < root.value.length; i++) {
-
-    for (let j = 0; j < root.value[i].length; j++) {
-
-      // Crea un botón con el contenido de la celda
-      return `<button class="cell">${cell}</button>`;
-    };
-
-    // Devuelve la fila completa
-    return `<div class="row">${cells.join("")}</div>`;
-  } ;
-
-  // Inserta el tablero en el HTML
-  document.querySelector("#board").innerHTML = html.join("");
-}
-
-// Inicia el juego
 startGame();
 
-// =======================
-// INICIAR JUEGO
-// =======================
-
 function startGame() {
-
-  // Dibuja el tablero vacío
+  gameOver = false;
+  pcSolutions = [];
+  board = [
+    ["", "", ""],
+    ["", "", ""],
+    ["", "", ""],
+  ];
   renderBoard();
-
-  // Elige aleatoriamente quién inicia
   turn = Math.random() <= 0.5 ? 0 : 1;
-
-  // Muestra el turno actual
   renderPlayer();
-
-  // Ejecuta el turno correspondiente
   if (turn === 0) {
     playerPlays();
   } else {
@@ -91,332 +36,203 @@ function startGame() {
   }
 }
 
-// =======================
-// MOSTRAR TURNO
-// =======================
-
-// Actualiza el texto indicando quién juega
 function renderPlayer() {
-
   document.querySelector("#player").textContent =
     turn === 0 ? "Player turn" : "PC turn";
 }
-// Verifica si una casilla está vacía
-function isCellEmpty(board, row, column) {
-  return board[row][column] === "";
-}
-// Coloca una ficha en una casilla si está vacía
-function placeMark(board, row, column, mark) {
 
-  if (board[row][column] === "") {
-    board[row][column] = mark;
+// 1. CORREGIDO: Se separó la función para pintar el tablero del nombre "processNode"
+function renderBoard() {
+  const html = board.map((row, i) => {
+    const cells = row.map((cell, j) => {
+      return `<button class="cell" data-row="${i}" data-col="${j}">${cell}</button>`;
+    });
+    return `<div class="row">${cells.join("")}</div>`;
+  });
+  document.querySelector("#board").innerHTML = html.join("");
+}
+
+function isCellEmpty(currentBoard, row, column) {
+  return currentBoard[row][column] === "";
+}
+
+function placeMark(currentBoard, row, column, mark) {
+  if (currentBoard[row][column] === "") {
+    currentBoard[row][column] = mark;
     return true;
   }
-
   return false;
 }
-// Primera versión (sin implementar)
-function PCPlays() {
-  console.log("PC Plays... ");
-}
-
-// =======================
-// IA DE LA COMPUTADORA
-// =======================
 
 function PCPlaysV2() {
-
-  debugger;
-
-  console.log("PC Plays...V2 ");
-
-  // Copia el tablero actual
+  if (gameOver) return; // 2. EVITAR jugar tras fin de partida
+  
+  console.log("PC Plays...V2");
+  pcSolutions = [];
   const copy = JSON.parse(JSON.stringify(board));
-
-  // Crea el nodo raíz
   const root = new Node(copy);
-
-  // Construye el árbol de decisiones
+  
   processNode(root, true, 0);
 
-  console.log("final", root);
-
-  // Si encontró soluciones
   if (pcSolutions.length > 0) {
-
-    let min = 100;
-
-    // Busca la victoria más rápida
+    // Buscar la solución que gane más rápido (menor nivel de profundidad)
+    let min = Infinity;
     for (let i = 0; i < pcSolutions.length; i++) {
-
       if (pcSolutions[i].level < min) {
         min = pcSolutions[i].level;
       }
     }
+    pcSolutions = pcSolutions.filter((sol) => sol.level === min);
+    const moveIndex = Math.floor(Math.random() * pcSolutions.length);
 
-    // Conserva únicamente las soluciones con menor profundidad
-    pcSolutions = pcSolutions.filter(sol => sol.level === min);
-
-    // Escoge una solución aleatoria
-    const moveIndex =
-      parseInt(Math.random() * (pcSolutions.length - 0) + 0);
-
-    console.log({ pcSolutions, moveIndex });
-
-    // Obtiene el primer movimiento desde la raíz
     const move = getRoot(pcSolutions[moveIndex]);
-
-    console.log({ move });
-
-    decisionThree = move;
-
-    // Actualiza el tablero
     board = JSON.parse(JSON.stringify(move.value));
-
-    console.log({ board });
-
-    // Cambia el turno
-    turn = 0;
-
-    renderBoard();
-    renderPlayer();
-
-    // Comprueba si ganó
-    const won = checkIfWinner();
-
-    if (won === "none") {
-
-      // Limpia soluciones para el siguiente turno
-      pcSolutions = [];
-
-      // Turno del jugador
-      playerPlays();
-    }
-
   } else {
+    // Si la PC no encuentra victoria segura en el árbol, juega una celda libre aleatoria
+    makeRandomMove();
+  }
 
-    // Si no hay movimientos posibles
-    console.log("Empate...");
+  turn = 0;
+  renderBoard();
+  renderPlayer();
+  
+  const won = checkIfWinner();
+  if (won === "none") {
+    playerPlays();
+  } else {
+    endGame(won);
   }
 }
 
-// =======================
-// CONSTRUCCIÓN DEL ÁRBOL
-// =======================
+function makeRandomMove() {
+  let emptyCells = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      if (board[r][c] === "") emptyCells.push({ r, c });
+    }
+  }
+  if (emptyCells.length > 0) {
+    const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+    board[randomCell.r][randomCell.c] = "X";
+  }
+}
 
-// Genera recursivamente todos los movimientos posibles
+// 3. CORREGIDO: Se agregaron condicionales de parada (checkIfPCWinner / nivel) 
+// para evitar bucles infinitos "Call Stack Exceeded".
 function processNode(root, nturn, level) {
+  // Limitar recursión: Si alguien ya ganó o el tablero se llenó (nivel >= 9), detenerse.
+  if (checkIfPCWinner(root.value) || level >= 9) {
+    return;
+  }
 
-  // Recorre todas las casillas
-  for (let i = 0; i < board.length; i++) {
-
-    for (let j = 0; j < board[i].length; j++) {
-
-      // Si está vacía crea un hijo
-     if (isCellEmpty(root.value, i, j)) {
-
-        root.children.push(
-          createChild(root, i, j, nturn, level)
-        );
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      if (isCellEmpty(root.value, i, j)) {
+        const child = createChild(root, i, j, nturn, level);
+        root.children.push(child);
+        
+        if (checkIfPCWinner(child.value)) {
+          pcSolutions.push(child);
+        } else {
+          processNode(child, !nturn, level + 1);
+        }
       }
     }
   }
-
-  // Revisa si alguno de los hijos ya ganó
-  for (let i = 0; i < root.children.length; i++) {
-
-    if (checkIfPCWinner(root.children[i].value)) {
-
-      pcSolutions.push(root.children[i]);
-    }
-  }
-
-  // Continúa expandiendo el árbol
-  for (let i = 0; i < root.children.length; i++) {
-
-    const item = root.children[i];
-
-    processNode(item, !nturn, level + 1);
-  }
 }
 
-// =======================
-// CREAR HIJO
-// =======================
-
-// Crea un nuevo estado del tablero
 function createChild(node, i, j, nturn, level) {
-
-  // Copia el tablero actual
   const copy = JSON.parse(JSON.stringify(node.value));
-
-  // Coloca la ficha correspondiente
-if (!nturn) {
-
-  // Jugador
-  placeMark(copy, i, j, "O");
-
-} else {
-
-  // Computadora
-  placeMark(copy, i, j, "X");
-}
-
-  // Crea el nuevo nodo
+  placeMark(copy, i, j, nturn ? "X" : "O");
+  
   const newNode = new Node(copy);
-
-  newNode.turn = nturn;
   newNode.level = level + 1;
   newNode.parent = node;
-
   return newNode;
 }
 
-// =======================
-// TURNO DEL JUGADOR
-// =======================
-
 function playerPlays() {
+  if (gameOver) return; // 4. EVITAR jugar tras fin de partida
+  
+  document.querySelectorAll(".cell").forEach((buttonCell) => {
+    const row = parseInt(buttonCell.getAttribute("data-row"));
+    const column = parseInt(buttonCell.getAttribute("data-col"));
 
-  console.log("player plays");
-
-  // Obtiene todos los botones
-  document.querySelectorAll(".cell").forEach((buttonCell, i) => {
-
-    const row = i % 3;
-    const column = parseInt(i / 3);
-
-    // Solo permite jugar en casillas vacías
-    if (isCellEmpty(board, column, row)) {
-
-      buttonCell.addEventListener("click", (e) => {
-
-        // Coloca la ficha del jugador
-        placeMark(board, column, row, "O");
-
-        buttonCell.textContent = board[column][row];
-
-        // Cambia turno
+    if (isCellEmpty(board, row, column)) {
+      buttonCell.onclick = () => {
+        if (gameOver) return; // Validación extra al momento de hacer clic
+        
+        placeMark(board, row, column, "O");
+        buttonCell.textContent = board[row][column];
         turn = 1;
-
-        // Comprueba ganador
+        
         const won = checkIfWinner();
-
-        debugger;
-
-        // Si nadie ganó juega la computadora
         if (won === "none") {
-
-          PCPlaysV2();
+          // Remover temporalmente eventos para evitar doble click antes que juegue la PC
+          document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
+          setTimeout(() => PCPlaysV2(), 300); // Pequeña pausa natural
+        } else {
+          endGame(won);
         }
-      });
+      };
     }
   });
 }
 
-// =======================
-// VERIFICAR GANADOR
-// =======================
+// 5. NUEVO: Controlar el cierre de partida y bloqueo del tablero
+function endGame(status) {
+  gameOver = true;
+  document.querySelectorAll(".cell").forEach((btn) => (btn.onclick = null));
+  
+  const playerLabel = document.querySelector("#player");
+  if (status === "pcwon") playerLabel.textContent = "¡Ha ganado la PC!";
+  else if (status === "playerwon") playerLabel.textContent = "¡Has ganado!";
+  else playerLabel.textContent = "¡Empate!";
+}
 
-// Comprueba si alguien ganó en el tablero principal
 function checkIfWinner() {
-
-  // Todas las combinaciones ganadoras para X
-  const PCWon = [
-    board[0][0] === "X" && board[1][1] === "X" && board[2][2] === "X",
-    board[2][0] === "X" && board[1][1] === "X" && board[0][2] === "X",
-    board[0][0] === "X" && board[1][0] === "X" && board[2][0] === "X",
-    board[0][1] === "X" && board[1][1] === "X" && board[2][1] === "X",
-    board[0][2] === "X" && board[1][2] === "X" && board[2][2] === "X",
-    board[0][0] === "X" && board[0][1] === "X" && board[0][2] === "X",
-    board[1][0] === "X" && board[1][1] === "X" && board[1][2] === "X",
-    board[2][0] === "X" && board[2][1] === "X" && board[2][2] === "X",
-  ];
-
-  // Todas las combinaciones ganadoras para O
-  const playerWon = [
-    board[0][0] === "O" && board[1][1] === "O" && board[2][2] === "O",
-    board[2][0] === "O" && board[1][1] === "O" && board[0][2] === "O",
-    board[0][0] === "O" && board[1][0] === "O" && board[2][0] === "O",
-    board[0][1] === "O" && board[1][1] === "O" && board[2][1] === "O",
-    board[0][2] === "O" && board[1][2] === "O" && board[2][2] === "O",
-    board[0][0] === "O" && board[0][1] === "O" && board[0][2] === "O",
-    board[1][0] === "O" && board[1][1] === "O" && board[1][2] === "O",
-    board[2][0] === "O" && board[2][1] === "O" && board[2][2] === "O",
-  ];
-
-  if (PCWon.includes(true)) {
-
-    console.log("PC WON");
-    return "pcwon";
-  }
-
-  if (playerWon.includes(true)) {
-
-    console.log("Player WON");
-    return "playerwon";
-  }
+  if (checkIfPCWinner(board)) return "pcwon";
+  if (checkIfPlayerWinner(board)) return "playerwon";
+  
+  // Verificación de Empate (si no hay celdas vacías y nadie ganó)
+  const isFull = board.every((row) => row.every((cell) => cell !== ""));
+  if (isFull) return "tie";
 
   return "none";
 }
 
-// =======================
-// VERIFICAR SI LA IA GANA
-// =======================
-
-// Igual que la anterior, pero sobre un tablero recibido como parámetro
 function checkIfPCWinner(arr) {
-
-  const PCWon = [
-    arr[0][0] === "X" && arr[1][1] === "X" && arr[2][2] === "X",
-    arr[2][0] === "X" && arr[1][1] === "X" && arr[0][2] === "X",
-    arr[0][0] === "X" && arr[1][0] === "X" && arr[2][0] === "X",
-    arr[0][1] === "X" && arr[1][1] === "X" && arr[2][1] === "X",
-    arr[0][2] === "X" && arr[1][2] === "X" && arr[2][2] === "X",
-    arr[0][0] === "X" && arr[0][1] === "X" && arr[0][2] === "X",
-    arr[1][0] === "X" && arr[1][1] === "X" && arr[1][2] === "X",
-    arr[2][0] === "X" && arr[2][1] === "X" && arr[2][2] === "X",
+  const winPatterns = [
+    [arr[0][0], arr[0][1], arr[0][2]],
+    [arr[1][0], arr[1][1], arr[1][2]],
+    [arr[2][0], arr[2][1], arr[2][2]],
+    [arr[0][0], arr[1][0], arr[2][0]],
+    [arr[0][1], arr[1][1], arr[2][1]],
+    [arr[0][2], arr[1][2], arr[2][2]],
+    [arr[0][0], arr[1][1], arr[2][2]],
+    [arr[2][0], arr[1][1], arr[0][2]],
   ];
-
-  return PCWon.includes(true);
+  return winPatterns.some((line) => line.every((cell) => cell === "X"));
 }
 
-// =======================
-// POSIBLE VICTORIA DEL JUGADOR
-// =======================
-
-// Detecta algunas combinaciones donde el jugador está cerca de ganar.
-// Actualmente esta función no se utiliza en el programa.
-function checkIfPlayerCanWin(arr) {
-
-  const PCWon = [
-    arr[0][0] === "O" && arr[1][1] === "O",
-    arr[2][0] === "O" && arr[1][1] === "O",
-    arr[0][0] === "O" && arr[1][0] === "O",
-    arr[0][1] === "O" && arr[1][1] === "O",
-    arr[0][2] === "O" && arr[1][2] === "O",
-    arr[0][0] === "O" && arr[0][1] === "O",
-    arr[1][0] === "O" && arr[1][1] === "O",
-    arr[2][0] === "O" && arr[2][1] === "O",
+function checkIfPlayerWinner(arr) {
+  const winPatterns = [
+    [arr[0][0], arr[0][1], arr[0][2]],
+    [arr[1][0], arr[1][1], arr[1][2]],
+    [arr[2][0], arr[2][1], arr[2][2]],
+    [arr[0][0], arr[1][0], arr[2][0]],
+    [arr[0][1], arr[1][1], arr[2][1]],
+    [arr[0][2], arr[1][2], arr[2][2]],
+    [arr[0][0], arr[1][1], arr[2][2]],
+    [arr[2][0], arr[1][1], arr[0][2]],
   ];
-
-  return PCWon.includes(true);
+  return winPatterns.some((line) => line.every((cell) => cell === "O"));
 }
 
-// =======================
-// OBTENER EL PRIMER MOVIMIENTO
-// =======================
-
-// Desde un nodo ganador sube por el árbol hasta encontrar
-// el movimiento que sale directamente de la raíz.
 function getRoot(node) {
-
   let n = node;
-
-  while (n.parent.parent != null) {
-
+  while (n.parent && n.parent.parent != null) {
     n = n.parent;
   }
-
   return n;
 }
